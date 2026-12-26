@@ -24,18 +24,8 @@ describe("Tasklist status action menu", () => {
     assert.equal(menu[1].command, "tasklist-tools:toggle-tick");
     const [tooltip] = lumine.tooltips.findTooltips(tile);
     assert.equal(tooltip.getTitle(), "Task counts. Click to go to the next task.");
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-        menu.find((item) => item.label === "Go to Next").submenu,
-      ),
-      5,
-    );
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-        menu.find((item) => item.label === "Set Task State").submenu,
-      ),
-      5,
-    );
+    assert.equal(menu.find((item) => item.label === "Go to Next").submenu.length, 5);
+    assert.equal(menu.find((item) => item.label === "Set Task State").submenu.length, 5);
     const dispatch = t.mock.method(lumine.commands, "dispatch", () => {});
     tile.dispatchEvent(new MouseEvent("mouseup", { button: 2, bubbles: true }));
     lumine.contextMenu.templateForElement(tile);
