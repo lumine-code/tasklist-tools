@@ -1,8 +1,9 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Tasklist status action menu", () => {
   let editor, tile;
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("language-tasklist");
     await lumine.packages.activatePackage("status-bar");
     await lumine.packages.activatePackage("tasklist-tools");
@@ -17,24 +18,37 @@ describe("Tasklist status action menu", () => {
     await lumine.workspace.discardEditorWindows();
     await lumine.packages.deactivatePackage("tasklist-tools");
   });
-  it("offers every gesture, specific task states, and navigation by type", () => {
+  it("offers every gesture, specific task states, and navigation by type", (t) => {
     const menu = lumine.contextMenu.templateForElement(tile);
-    expect(menu[0].command).toBe("tasklist-tools:go-to-next-tick");
-    expect(menu[1].command).toBe("tasklist-tools:toggle-tick");
+    assert.equal(menu[0].command, "tasklist-tools:go-to-next-tick");
+    assert.equal(menu[1].command, "tasklist-tools:toggle-tick");
     const [tooltip] = lumine.tooltips.findTooltips(tile);
-    expect(tooltip.getTitle()).toBe("Task counts. Click to go to the next task.");
-    expect(menu.find((item) => item.label === "Go to Next").submenu).toHaveSize(5);
-    expect(menu.find((item) => item.label === "Set Task State").submenu).toHaveSize(5);
-    const dispatch = spyOn(lumine.commands, "dispatch");
+    assert.equal(tooltip.getTitle(), "Task counts. Click to go to the next task.");
+    assert.equal(
+      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
+        menu.find((item) => item.label === "Go to Next").submenu,
+      ),
+      5,
+    );
+    assert.equal(
+      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
+        menu.find((item) => item.label === "Set Task State").submenu,
+      ),
+      5,
+    );
+    const dispatch = t.mock.method(lumine.commands, "dispatch", () => {});
     tile.dispatchEvent(new MouseEvent("mouseup", { button: 2, bubbles: true }));
     lumine.contextMenu.templateForElement(tile);
-    expect(dispatch).not.toHaveBeenCalled();
+    assert.equal(dispatch.mock.callCount(), 0);
     tile.dispatchEvent(new MouseEvent("mouseup", { button: 0 }));
     tile.dispatchEvent(new MouseEvent("mouseup", { button: 1 }));
-    expect(dispatch.calls.allArgs()).toEqual([
-      [editor.getElement(), "tasklist-tools:go-to-next-tick"],
-      [editor.getElement(), "tasklist-tools:toggle-tick"],
-    ]);
+    assert.deepEqual(
+      dispatch.mock.calls.map((call) => call.arguments),
+      [
+        [editor.getElement(), "tasklist-tools:go-to-next-tick"],
+        [editor.getElement(), "tasklist-tools:toggle-tick"],
+      ],
+    );
   });
   it("acts on the tasklist of the window owning the menu", async () => {
     const extra = await lumine.workspace.openEditorWindow({ show: false });
@@ -45,8 +59,8 @@ describe("Tasklist status action menu", () => {
     other.getElement().focus();
     const remoteTile = extra.getElement().querySelector(".tasklist-status");
     remoteTile.dispatchEvent(new MouseEvent("mouseup", { button: 1 }));
-    expect(other.getText()).toBe("✔ remote");
-    expect(editor.getText()).toBe("☐ first\n☐ second");
+    assert.equal(other.getText(), "✔ remote");
+    assert.equal(editor.getText(), "☐ first\n☐ second");
     const keys = lumine.keymaps.add(
       "tasklist-status-owner-spec",
       {
@@ -58,10 +72,12 @@ describe("Tasklist status action menu", () => {
     );
     other.getElement().setAttribute("data-menu-owner", "remote");
     try {
-      expect(lumine.contextMenu.templateForElement(remoteTile)[1].keyBindingLabel).toBe(
+      assert.equal(
+        lumine.contextMenu.templateForElement(remoteTile)[1].keyBindingLabel,
         process.platform === "darwin" ? "⌃⌥1" : "Ctrl+Alt+1",
       );
-      expect(lumine.contextMenu.templateForElement(tile)[1].keyBindingLabel).toBe(
+      assert.equal(
+        lumine.contextMenu.templateForElement(tile)[1].keyBindingLabel,
         process.platform === "darwin" ? "⌘K T" : "Ctrl+K T",
       );
     } finally {
@@ -71,38 +87,42 @@ describe("Tasklist status action menu", () => {
   it("shows the owned task shortcuts, including nested states, only for a tasklist", async () => {
     const menu = lumine.contextMenu.templateForElement(tile);
     const alt = process.platform === "darwin" ? "⌥" : "Alt+";
-    expect(menu[1].keyBindingLabel).toBe(process.platform === "darwin" ? "⌘K T" : "Ctrl+K T");
-    expect(
+    assert.equal(menu[1].keyBindingLabel, process.platform === "darwin" ? "⌘K T" : "Ctrl+K T");
+    assert.deepEqual(
       menu
         .find((item) => item.label === "Set Task State")
         .submenu.map((item) => item.keyBindingLabel),
-    ).toEqual([
-      `${alt}/`,
-      `${alt}*`,
-      process.platform === "darwin" ? "⌥⇧=" : "Alt+Shift+=",
-      `${alt}-`,
-      `${alt}.`,
-    ]);
-    const popup = lumine.contextMenu.show(tile, menu);
-    try {
-      expect(popup.rootList.items[1].keystrokeElement.textContent).toBe(menu[1].keyBindingLabel);
-      const submenu = popup.openSubmenu(
-        popup.rootList.items.find((item) => item.template.label === "Set Task State"),
-      );
-      expect(submenu.items.map((item) => item.keystrokeElement.textContent)).toEqual([
+      [
         `${alt}/`,
         `${alt}*`,
         process.platform === "darwin" ? "⌥⇧=" : "Alt+Shift+=",
         `${alt}-`,
         `${alt}.`,
-      ]);
+      ],
+    );
+    const popup = lumine.contextMenu.show(tile, menu);
+    try {
+      assert.equal(popup.rootList.items[1].keystrokeElement.textContent, menu[1].keyBindingLabel);
+      const submenu = popup.openSubmenu(
+        popup.rootList.items.find((item) => item.template.label === "Set Task State"),
+      );
+      assert.deepEqual(
+        submenu.items.map((item) => item.keystrokeElement.textContent),
+        [
+          `${alt}/`,
+          `${alt}*`,
+          process.platform === "darwin" ? "⌥⇧=" : "Alt+Shift+=",
+          `${alt}-`,
+          `${alt}.`,
+        ],
+      );
     } finally {
       popup.close();
     }
     await lumine.packages.activatePackage("language-text");
     editor.setGrammar(lumine.grammars.grammarForScopeName("text.plain"));
     await editor.getElement().getNextUpdatePromise();
-    expect(lumine.contextMenu.templateForElement(tile)[1].keyBindingLabel).toBeUndefined();
+    assert.equal(lumine.contextMenu.templateForElement(tile)[1].keyBindingLabel, undefined);
     const preview = document.createElement("div");
     preview.tabIndex = -1;
     await lumine.workspace.open({
@@ -110,13 +130,13 @@ describe("Tasklist status action menu", () => {
       element: preview,
     });
     preview.focus();
-    expect(lumine.contextMenu.templateForElement(tile)[1].keyBindingLabel).toBeUndefined();
+    assert.equal(lumine.contextMenu.templateForElement(tile)[1].keyBindingLabel, undefined);
   });
-  it("disposes the menu and mouse listeners", async () => {
+  it("disposes the menu and mouse listeners", async (t) => {
     await lumine.packages.deactivatePackage("tasklist-tools");
-    const dispatch = spyOn(lumine.commands, "dispatch");
+    const dispatch = t.mock.method(lumine.commands, "dispatch", () => {});
     tile.dispatchEvent(new MouseEvent("mouseup", { button: 0 }));
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(lumine.contextMenu.templateForElement(tile)).toEqual([]);
+    assert.equal(dispatch.mock.callCount(), 0);
+    assert.deepEqual(lumine.contextMenu.templateForElement(tile), []);
   });
 });

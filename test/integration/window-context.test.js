@@ -1,7 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("tasklist status window context", () => {
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("language-tasklist");
     await lumine.packages.activatePackage("status-bar");
     await lumine.packages.activatePackage("tasklist-tools");
@@ -12,7 +13,7 @@ describe("tasklist status window context", () => {
     await lumine.workspace.discardEditorWindows();
   });
 
-  it("counts and navigates each window's tasklist independently", async () => {
+  it("counts and navigates each window's tasklist independently", async (t) => {
     const workspace = lumine.workspace;
     const main = workspace.getMainWindow();
     const editor = await workspace.open();
@@ -26,19 +27,22 @@ describe("tasklist status window context", () => {
     extra.getEditorContainer().getActivePane().activateItem(other, { activatePane: true });
     const local = main.getElement().querySelector(".tasklist-status");
     const remote = extra.getElement().querySelector(".tasklist-status");
-    expect(local.ownerDocument).toBe(main.getDocument());
-    expect(remote.ownerDocument).toBe(extra.getDocument());
+    assert.equal(local.ownerDocument, main.getDocument());
+    assert.equal(remote.ownerDocument, extra.getDocument());
     await conditionPromise(() => local.querySelector("#todo-counter").count === 2);
-    expect(local.querySelector("#todo-counter").count).toBe(2);
-    expect(remote.querySelector("#todo-counter").count).toBe(1);
-    const dispatch = spyOn(lumine.commands, "dispatch");
+    assert.equal(local.querySelector("#todo-counter").count, 2);
+    assert.equal(remote.querySelector("#todo-counter").count, 1);
+    const dispatch = t.mock.method(lumine.commands, "dispatch", () => {});
     local.onmouseup({ which: 1 });
-    expect(dispatch).toHaveBeenCalledOnceWith(
-      editor.getElement(),
-      "tasklist-tools:go-to-next-tick",
+    assert.deepEqual(
+      dispatch.mock.calls.map((call) => call.arguments),
+      [[editor.getElement(), "tasklist-tools:go-to-next-tick"]],
     );
-    dispatch.calls.reset();
+    dispatch.mock.resetCalls();
     remote.onmouseup({ which: 2 });
-    expect(dispatch).toHaveBeenCalledOnceWith(other.getElement(), "tasklist-tools:toggle-tick");
+    assert.deepEqual(
+      dispatch.mock.calls.map((call) => call.arguments),
+      [[other.getElement(), "tasklist-tools:toggle-tick"]],
+    );
   });
 });

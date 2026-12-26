@@ -1,10 +1,12 @@
-const windowService = require("./helpers/window-service");
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const windowService = require("../helpers/window-service");
 describe("tasklist-tools", () => {
   let workspaceElement, editor, editorElement, mainModule;
 
   beforeEach(async () => {
     workspaceElement = lumine.views.getView(lumine.workspace);
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     // Every command declines outside a tasklist, so exercise the same
     // Tree-sitter grammar that provides the production scope.
     await lumine.packages.activatePackage("language-tasklist");
@@ -38,7 +40,7 @@ describe("tasklist-tools", () => {
         "tasklist-tools:move-to-previous-header",
         "tasklist-tools:move-to-last-header",
       ]) {
-        expect(commands).toContain(name);
+        assert.ok(commands.includes(name));
       }
     });
 
@@ -47,7 +49,7 @@ describe("tasklist-tools", () => {
         .findCommands({ target: workspaceElement })
         .map((command) => command.name);
 
-      expect(commands).not.toContain("tasklist-tools:toggle-tick");
+      assert.ok(!commands.includes("tasklist-tools:toggle-tick"));
     });
 
     it("keeps task commands unavailable on a different grammar", async () => {
@@ -58,9 +60,10 @@ describe("tasklist-tools", () => {
 
       lumine.commands.dispatch(other.getElement(), "tasklist-tools:set-as-done");
 
-      expect(other.getText()).toBe("plain text\n");
-      expect(warnings.length).toBe(0);
-      expect(lumine.commands.canDispatch(other.getElement(), "tasklist-tools:set-as-done")).toBe(
+      assert.equal(other.getText(), "plain text\n");
+      assert.ok(warnings.length === 0);
+      assert.equal(
+        lumine.commands.canDispatch(other.getElement(), "tasklist-tools:set-as-done"),
         false,
       );
     });
@@ -73,26 +76,26 @@ describe("tasklist-tools", () => {
       return targetElement.querySelector(".line[data-screen-row]");
     }
 
-    function middleClick(target) {
+    function middleClick(testContext, target) {
       mainModule.eventHandler({
         which: 2,
         target,
-        stopPropagation: jasmine.createSpy("stopPropagation"),
+        stopPropagation: testContext.mock.fn(),
       });
     }
 
-    it("acts only on a non-mini tasklist editor", async () => {
+    it("acts only on a non-mini tasklist editor", async (testContext) => {
       editor.setText("☐ task");
-      const mutate = spyOn(mainModule, "tickMutate");
+      const mutate = testContext.mock.method(mainModule, "tickMutate", () => {});
 
-      middleClick(targetLineFor(editor));
-      expect(mutate).toHaveBeenCalledTimes(1);
+      middleClick(testContext, targetLineFor(editor));
+      assert.equal(mutate.mock.callCount(), 1);
 
       const plainEditor = await lumine.workspace.open("notes.txt");
       plainEditor.setText("plain text");
-      mutate.calls.reset();
-      middleClick(targetLineFor(plainEditor));
-      expect(mutate).not.toHaveBeenCalled();
+      mutate.mock.resetCalls();
+      middleClick(testContext, targetLineFor(plainEditor));
+      assert.equal(mutate.mock.callCount(), 0);
 
       const miniEditor = lumine.workspace.buildTextEditor({ mini: true });
       miniEditor.setGrammar(editor.getGrammar());
@@ -101,9 +104,9 @@ describe("tasklist-tools", () => {
       fakeLine.className = "line";
       fakeLine.dataset.screenRow = "0";
       miniElement.appendChild(fakeLine);
-      mutate.calls.reset();
-      middleClick(fakeLine);
-      expect(mutate).not.toHaveBeenCalled();
+      mutate.mock.resetCalls();
+      middleClick(testContext, fakeLine);
+      assert.equal(mutate.mock.callCount(), 0);
       miniEditor.destroy();
       plainEditor.destroy();
     });
@@ -114,35 +117,35 @@ describe("tasklist-tools", () => {
       editor.setText("  task\n");
       editor.setCursorBufferPosition([0, 3]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.lineTextForBufferRow(0)).toBe("  ☐ task");
-      expect(editor.getSelectedText()).toBe("");
-      expect(editor.getCursorBufferPosition().toArray()).toEqual([0, 5]);
+      assert.equal(editor.lineTextForBufferRow(0), "  ☐ task");
+      assert.equal(editor.getSelectedText(), "");
+      assert.deepEqual(editor.getCursorBufferPosition().toArray(), [0, 5]);
     });
 
     it("leaves an empty selection after inserting a tick", () => {
       editor.setText("task");
       editor.setCursorBufferPosition([0, 2]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.getSelectedText()).toBe("");
-      expect(editor.getCursorBufferPosition().toArray()).toEqual([0, 4]);
+      assert.equal(editor.getSelectedText(), "");
+      assert.deepEqual(editor.getCursorBufferPosition().toArray(), [0, 4]);
     });
 
     it("inserts a tick on an empty final line without selecting it", () => {
       editor.setText("task\n");
       editor.setCursorBufferPosition([1, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.getText()).toBe("task\n☐ ");
-      expect(editor.getSelectedText()).toBe("");
-      expect(editor.getCursorBufferPosition().toArray()).toEqual([1, 2]);
+      assert.equal(editor.getText(), "task\n☐ ");
+      assert.equal(editor.getSelectedText(), "");
+      assert.deepEqual(editor.getCursorBufferPosition().toArray(), [1, 2]);
     });
 
     it("inserts a tick into an empty file without selecting it", () => {
       editor.setText("");
       editor.setCursorBufferPosition([0, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.getText()).toBe("☐ ");
-      expect(editor.getSelectedText()).toBe("");
-      expect(editor.getCursorBufferPosition().toArray()).toEqual([0, 2]);
+      assert.equal(editor.getText(), "☐ ");
+      assert.equal(editor.getSelectedText(), "");
+      assert.deepEqual(editor.getCursorBufferPosition().toArray(), [0, 2]);
     });
 
     it("keeps every cursor empty when inserting ticks at multiple rows including EOF", () => {
@@ -151,13 +154,19 @@ describe("tasklist-tools", () => {
       editor.addCursorAtBufferPosition([1, 1]);
       editor.addCursorAtBufferPosition([2, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.getText()).toBe("☐ one\n☐ two\n☐ ");
-      expect(editor.getSelections().every((selection) => selection.isEmpty())).toBe(true);
-      expect(editor.getCursorBufferPositions().map((point) => point.toArray())).toEqual([
-        [0, 3],
-        [1, 3],
-        [2, 2],
-      ]);
+      assert.equal(editor.getText(), "☐ one\n☐ two\n☐ ");
+      assert.equal(
+        editor.getSelections().every((selection) => selection.isEmpty()),
+        true,
+      );
+      assert.deepEqual(
+        editor.getCursorBufferPositions().map((point) => point.toArray()),
+        [
+          [0, 3],
+          [1, 3],
+          [2, 2],
+        ],
+      );
     });
 
     it("restores a clean cursor when undoing and redoing an EOF insertion", () => {
@@ -165,24 +174,24 @@ describe("tasklist-tools", () => {
       editor.setCursorBufferPosition([1, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
       editor.undo();
-      expect(editor.getText()).toBe("task\n");
-      expect(editor.getSelectedText()).toBe("");
-      expect(editor.getCursorBufferPosition().toArray()).toEqual([1, 0]);
+      assert.equal(editor.getText(), "task\n");
+      assert.equal(editor.getSelectedText(), "");
+      assert.deepEqual(editor.getCursorBufferPosition().toArray(), [1, 0]);
       editor.redo();
-      expect(editor.getText()).toBe("task\n☐ ");
-      expect(editor.getSelectedText()).toBe("");
-      expect(editor.getCursorBufferPosition().toArray()).toEqual([1, 2]);
+      assert.equal(editor.getText(), "task\n☐ ");
+      assert.equal(editor.getSelectedText(), "");
+      assert.deepEqual(editor.getCursorBufferPosition().toArray(), [1, 2]);
     });
 
     it("cycles todo -> done -> fail -> todo", () => {
       editor.setText("☐ task\n");
       editor.setCursorBufferPosition([0, 3]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.lineTextForBufferRow(0)).toBe("✔ task");
+      assert.equal(editor.lineTextForBufferRow(0), "✔ task");
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.lineTextForBufferRow(0)).toBe("✘ task");
+      assert.equal(editor.lineTextForBufferRow(0), "✘ task");
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.lineTextForBufferRow(0)).toBe("☐ task");
+      assert.equal(editor.lineTextForBufferRow(0), "☐ task");
     });
 
     it("does not select text when the cursor touches an existing tick", () => {
@@ -196,8 +205,8 @@ describe("tasklist-tools", () => {
         editor.setText(text);
         editor.setCursorBufferPosition([0, column]);
         lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-        expect(editor.getSelectedText()).toBe("");
-        expect(editor.getCursorBufferPosition().toArray()).toEqual([0, column]);
+        assert.equal(editor.getSelectedText(), "");
+        assert.deepEqual(editor.getCursorBufferPosition().toArray(), [0, column]);
       }
     });
 
@@ -208,7 +217,7 @@ describe("tasklist-tools", () => {
         [2, 7],
       ]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.getText()).toBe("✔ one\n✔ two\n✔ three\n");
+      assert.equal(editor.getText(), "✔ one\n✔ two\n✔ three\n");
     });
 
     it("includes the final row of a selection at EOF without a trailing newline", () => {
@@ -218,7 +227,7 @@ describe("tasklist-tools", () => {
         [1, 5],
       ]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.getText()).toBe("✔ one\n✔ two");
+      assert.equal(editor.getText(), "✔ one\n✔ two");
     });
 
     it("recognizes ticks after tab and mixed indentation", () => {
@@ -228,7 +237,7 @@ describe("tasklist-tools", () => {
         [1, 6],
       ]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:toggle-tick");
-      expect(editor.getText()).toBe("\t✔ one\n \t ✘ two\n");
+      assert.equal(editor.getText(), "\t✔ one\n \t ✘ two\n");
     });
   });
 
@@ -245,7 +254,7 @@ describe("tasklist-tools", () => {
         editor.setText("☐ task\n");
         editor.setCursorBufferPosition([0, 3]);
         lumine.commands.dispatch(editorElement, `tasklist-tools:${command}`);
-        expect(editor.lineTextForBufferRow(0)).toBe(`${symbol} task`);
+        assert.equal(editor.lineTextForBufferRow(0), `${symbol} task`);
       }
     });
 
@@ -253,7 +262,7 @@ describe("tasklist-tools", () => {
       editor.setText("task\n");
       editor.setCursorBufferPosition([0, 2]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:set-as-fail");
-      expect(editor.lineTextForBufferRow(0)).toBe("✘ task");
+      assert.equal(editor.lineTextForBufferRow(0), "✘ task");
     });
   });
 
@@ -262,30 +271,30 @@ describe("tasklist-tools", () => {
       editor.setText("☐ one\ntext\n✔ two\n");
       editor.setCursorBufferPosition([0, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:go-to-next-tick");
-      expect(editor.getCursorBufferPosition().row).toBe(2);
+      assert.equal(editor.getCursorBufferPosition().row, 2);
     });
 
     it("wraps around to the first tick", () => {
       editor.setText("☐ one\ntext\n✔ two\n");
       editor.setCursorBufferPosition([2, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:go-to-next-tick");
-      expect(editor.getCursorBufferPosition().row).toBe(0);
+      assert.ok(editor.getCursorBufferPosition().row === 0);
     });
 
     it("filters by tick type", () => {
       editor.setText("☐ one\n✘ two\n☐ three\n");
       editor.setCursorBufferPosition([0, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:go-to-next-todo");
-      expect(editor.getCursorBufferPosition().row).toBe(2);
+      assert.equal(editor.getCursorBufferPosition().row, 2);
     });
 
     it("finds ticks after tab and mixed indentation", () => {
       editor.setText("☐ one\n\t✔ two\n \t ☐ three\n");
       editor.setCursorBufferPosition([0, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:go-to-next-tick");
-      expect(editor.getCursorBufferPosition().row).toBe(1);
+      assert.equal(editor.getCursorBufferPosition().row, 1);
       lumine.commands.dispatch(editorElement, "tasklist-tools:go-to-next-todo");
-      expect(editor.getCursorBufferPosition().row).toBe(2);
+      assert.equal(editor.getCursorBufferPosition().row, 2);
     });
   });
 
@@ -293,13 +302,13 @@ describe("tasklist-tools", () => {
     it("converts markdown checkboxes and bullets to tasklist symbols", () => {
       editor.setText("- [ ] open\n- [x] closed\n* [X] upper\n- plain\n");
       lumine.commands.dispatch(editorElement, "tasklist-tools:translate-markdown");
-      expect(editor.getText()).toBe("☐ open\n✔ closed\n✔ upper\n• plain\n");
+      assert.equal(editor.getText(), "☐ open\n✔ closed\n✔ upper\n• plain\n");
     });
 
     it("preserves indentation", () => {
       editor.setText("  - [ ] nested\n");
       lumine.commands.dispatch(editorElement, "tasklist-tools:translate-markdown");
-      expect(editor.getText()).toBe("  ☐ nested\n");
+      assert.equal(editor.getText(), "  ☐ nested\n");
     });
   });
 
@@ -323,7 +332,7 @@ describe("tasklist-tools", () => {
         ]) {
           editor.setCursorBufferPosition([1, 0]);
           lumine.commands.dispatch(editorElement, command);
-          expect(requests.at(-1).options.mode).toEqual([20, 70]);
+          assert.deepEqual(requests.at(-1).options.mode, [20, 70]);
         }
       } finally {
         subscription.dispose();
@@ -333,31 +342,31 @@ describe("tasklist-tools", () => {
     it("moves the cursor to the next header", () => {
       editor.setCursorBufferPosition([1, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:move-to-next-header");
-      expect(editor.getCursorBufferPosition().row).toBe(2);
+      assert.equal(editor.getCursorBufferPosition().row, 2);
     });
 
     it("moves the cursor to the previous header", () => {
       editor.setCursorBufferPosition([3, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:move-to-previous-header");
-      expect(editor.getCursorBufferPosition().row).toBe(2);
+      assert.equal(editor.getCursorBufferPosition().row, 2);
     });
 
     it("moves the cursor to the last header", () => {
       editor.setCursorBufferPosition([0, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:move-to-last-header");
-      expect(editor.getCursorBufferPosition().row).toBe(2);
+      assert.equal(editor.getCursorBufferPosition().row, 2);
     });
 
     it("moves selected items below the next header", () => {
       editor.setCursorBufferPosition([1, 2]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:move-items-to-next-header");
-      expect(editor.getText()).toBe("First:\nSecond:\n☐ one\n☐ two\n☐ three\n");
+      assert.equal(editor.getText(), "First:\nSecond:\n☐ one\n☐ two\n☐ three\n");
     });
 
     it("moves selected items below the last header", () => {
       editor.setCursorBufferPosition([1, 2]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:move-items-to-last-header");
-      expect(editor.getText()).toBe("First:\nSecond:\n☐ one\n☐ two\n☐ three\n");
+      assert.equal(editor.getText(), "First:\nSecond:\n☐ one\n☐ two\n☐ three\n");
     });
   });
 
@@ -371,8 +380,8 @@ describe("tasklist-tools", () => {
         },
       };
       mainModule.consumeStatusBar(windowService(statusBar));
-      expect(tiles.length).toBe(1);
-      expect(tiles[0].item.element.classList.contains("tasklist-status")).toBe(true);
+      assert.equal(tiles.length, 1);
+      assert.equal(tiles[0].item.element.classList.contains("tasklist-status"), true);
       mainModule.deactivateStatusBar();
     });
 
@@ -383,7 +392,7 @@ describe("tasklist-tools", () => {
       editor.setText("▷ a\n☐ b\n☐ c\n✔ d\n✘ e\n• f\n• g\n");
       status.update();
       const counts = status.ticks.map((el) => el.count);
-      expect(counts).toEqual([1, 2, 1, 1, 2]);
+      assert.deepEqual(counts, [1, 2, 1, 1, 2]);
       mainModule.deactivateStatusBar();
     });
 
@@ -394,7 +403,7 @@ describe("tasklist-tools", () => {
       editor.setText("\t▷ a\n \t ☐ b\n\t✔ c\n \t✘ d\n\t • e\n");
       status.update();
       const counts = status.ticks.map((el) => el.count);
-      expect(counts).toEqual([1, 1, 1, 1, 1]);
+      assert.deepEqual(counts, [1, 1, 1, 1, 1]);
       mainModule.deactivateStatusBar();
     });
   });

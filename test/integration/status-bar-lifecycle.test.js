@@ -1,4 +1,6 @@
-const windowService = require("./helpers/window-service");
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const windowService = require("../helpers/window-service");
 describe("tasklist-tools status-bar service ownership", () => {
   let main, editor, hub, consumer, StatusBarView, bars, providers;
   const statusFor = (bar) =>
@@ -8,7 +10,7 @@ describe("tasklist-tools status-bar service ownership", () => {
       ?.getItem();
 
   beforeEach(async () => {
-    jasmine.attachToDOM(lumine.views.getView(lumine.workspace));
+    globalThis.attachToDOM(lumine.views.getView(lumine.workspace));
     await lumine.packages.activatePackage("language-tasklist");
     await lumine.packages.activatePackage("status-bar");
     ({ mainModule: main } = await lumine.packages.activatePackage("tasklist-tools"));
@@ -40,61 +42,73 @@ describe("tasklist-tools status-bar service ownership", () => {
     if (!bar) {
       bar = new StatusBarView();
       bars.push(bar);
-      jasmine.attachToDOM(bar.element);
+      globalThis.attachToDOM(bar.element);
     }
     const provider = hub.provide("status-bar", "2.0.0", windowService(bar));
     providers.push(provider);
     return { bar, provider, status: statusFor(bar) };
   };
 
-  it("releases only the older provider's tile, tooltip and editor subscriptions", () => {
+  it("releases only the older provider's tile, tooltip and editor subscriptions", async (t) => {
     const older = provide();
     const current = provide();
-    const oldUpdates = spyOn(older.status, "update").and.callThrough();
-    const currentUpdates = spyOn(current.status, "update").and.callThrough();
-    expect(lumine.tooltips.findTooltips(older.status.element).length).toBe(1);
+    const oldUpdates = t.mock.method(older.status, "update");
+    const currentUpdates = t.mock.method(current.status, "update");
+    assert.equal(lumine.tooltips.findTooltips(older.status.element).length, 1);
     older.provider.dispose();
-    expect(older.bar.getLeftTiles().length).toBe(0);
-    expect(lumine.tooltips.findTooltips(older.status.element)).toEqual([]);
-    expect(current.bar.getLeftTiles().length).toBe(1);
+    assert.ok(older.bar.getLeftTiles().length === 0);
+    assert.deepEqual(lumine.tooltips.findTooltips(older.status.element), []);
+    assert.equal(current.bar.getLeftTiles().length, 1);
     editor.setText("✔ one\n✔ two");
-    advanceClock(500);
-    expect(oldUpdates).not.toHaveBeenCalled();
-    expect(currentUpdates).toHaveBeenCalled();
-    expect(current.status.ticks.map((tick) => tick.count)).toEqual([0, 0, 2, 0, 0]);
+    await conditionPromise(() => currentUpdates.mock.callCount() > 0, "the current status update");
+    assert.equal(oldUpdates.mock.callCount(), 0);
+    assert.ok(currentUpdates.mock.callCount() > 0);
+    assert.deepEqual(
+      current.status.ticks.map((tick) => tick.count),
+      [0, 0, 2, 0, 0],
+    );
   });
 
   it("shares one tile for identical payloads until their last lease ends", () => {
     const first = provide();
     const second = provide(first.bar);
-    expect(first.bar.getLeftTiles().length).toBe(1);
-    expect(second.status).toBe(first.status);
+    assert.equal(first.bar.getLeftTiles().length, 1);
+    assert.equal(second.status, first.status);
     first.provider.dispose();
-    expect(first.bar.getLeftTiles().length).toBe(1);
-    expect(lumine.tooltips.findTooltips(first.status.element).length).toBe(1);
+    assert.equal(first.bar.getLeftTiles().length, 1);
+    assert.equal(lumine.tooltips.findTooltips(first.status.element).length, 1);
     second.provider.dispose();
-    expect(first.bar.getLeftTiles().length).toBe(0);
-    expect(lumine.tooltips.findTooltips(first.status.element)).toEqual([]);
+    assert.ok(first.bar.getLeftTiles().length === 0);
+    assert.deepEqual(lumine.tooltips.findTooltips(first.status.element), []);
   });
 
-  it("applies status-bar configuration to every live provider without duplicate tiles", () => {
+  it("applies status-bar configuration to every live provider without duplicate tiles", async () => {
     const first = provide();
     const second = provide();
     lumine.config.set("tasklist-tools.statusBar", false);
     for (const entry of [first, second]) {
-      expect(entry.bar.getLeftTiles().length).toBe(0);
-      expect(lumine.tooltips.findTooltips(entry.status.element)).toEqual([]);
+      assert.ok(entry.bar.getLeftTiles().length === 0);
+      assert.deepEqual(lumine.tooltips.findTooltips(entry.status.element), []);
     }
     lumine.config.set("tasklist-tools.statusBar", true);
     main.activateStatusBar();
     for (const entry of [first, second]) {
-      expect(entry.bar.getLeftTiles().length).toBe(1);
-      expect(statusFor(entry.bar)).not.toBe(entry.status);
+      assert.equal(entry.bar.getLeftTiles().length, 1);
+      assert.notEqual(statusFor(entry.bar), entry.status);
     }
     editor.setText("▷ first\n☐ second");
-    advanceClock(500);
-    expect(statusFor(first.bar).ticks.map((tick) => tick.count)).toEqual([1, 1, 0, 0, 0]);
-    expect(statusFor(second.bar).ticks.map((tick) => tick.count)).toEqual([1, 1, 0, 0, 0]);
+    await conditionPromise(
+      () => [first, second].every(({ bar }) => statusFor(bar).ticks[0].count === 1),
+      "both status tiles to refresh",
+    );
+    assert.deepEqual(
+      statusFor(first.bar).ticks.map((tick) => tick.count),
+      [1, 1, 0, 0, 0],
+    );
+    assert.deepEqual(
+      statusFor(second.bar).ticks.map((tick) => tick.count),
+      [1, 1, 0, 0, 0],
+    );
   });
 
   it("retires every owned connection on package deactivation", async () => {
@@ -102,9 +116,9 @@ describe("tasklist-tools status-bar service ownership", () => {
     const second = provide();
     await lumine.packages.deactivatePackage("tasklist-tools");
     for (const entry of [first, second]) {
-      expect(entry.bar.getLeftTiles().length).toBe(0);
-      expect(lumine.tooltips.findTooltips(entry.status.element)).toEqual([]);
-      expect(entry.status.editor).toBeNull();
+      assert.ok(entry.bar.getLeftTiles().length === 0);
+      assert.deepEqual(lumine.tooltips.findTooltips(entry.status.element), []);
+      assert.equal(entry.status.editor, null);
     }
   });
 
@@ -114,58 +128,61 @@ describe("tasklist-tools status-bar service ownership", () => {
     ({ mainModule: main } = await lumine.packages.activatePackage("tasklist-tools"));
     const current = provide(old.bar);
     old.provider.dispose();
-    expect(old.bar.getLeftTiles().length).toBe(1);
-    expect(statusFor(old.bar)).toBe(current.status);
+    assert.equal(old.bar.getLeftTiles().length, 1);
+    assert.equal(statusFor(old.bar), current.status);
     current.provider.dispose();
-    expect(old.bar.getLeftTiles().length).toBe(0);
-    expect(lumine.tooltips.findTooltips(current.status.element)).toEqual([]);
+    assert.ok(old.bar.getLeftTiles().length === 0);
+    assert.deepEqual(lumine.tooltips.findTooltips(current.status.element), []);
   });
 
-  it("leaves the provider's status bar and unrelated tiles alive", () => {
+  it("leaves the provider's status bar and unrelated tiles alive", (t) => {
     const entry = provide();
-    const destroy = spyOn(entry.bar, "destroy").and.callThrough();
+    const destroy = t.mock.method(entry.bar, "destroy");
     const unrelated = document.createElement("span");
     const tile = entry.bar.addLeftTile({ item: unrelated, priority: 999 });
     entry.provider.dispose();
-    expect(destroy).not.toHaveBeenCalled();
-    expect(entry.bar.getLeftTiles()).toEqual([tile]);
-    expect(lumine.tooltips.findTooltips(entry.status.element)).toEqual([]);
+    assert.equal(destroy.mock.callCount(), 0);
+    assert.deepEqual(entry.bar.getLeftTiles(), [tile]);
+    assert.deepEqual(lumine.tooltips.findTooltips(entry.status.element), []);
     tile.destroy();
   });
 
-  it("cleans staged resources if the package deactivates while a tile is added", () => {
+  it("cleans staged resources if the package deactivates while a tile is added", (t) => {
     const bar = new StatusBarView();
     bars.push(bar);
     const addLeftTile = bar.addLeftTile.bind(bar);
     let staged;
-    spyOn(bar, "addLeftTile").and.callFake((options) => {
+    t.mock.method(bar, "addLeftTile", (options) => {
       staged = options.item;
       const tile = addLeftTile(options);
       main.deactivate();
       return tile;
     });
     const lease = main.consumeStatusBar(windowService(bar));
-    expect(bar.getLeftTiles().length).toBe(0);
-    expect(lumine.tooltips.findTooltips(staged.element)).toEqual([]);
-    expect(staged.editor).toBeNull();
+    assert.ok(bar.getLeftTiles().length === 0);
+    assert.deepEqual(lumine.tooltips.findTooltips(staged.element), []);
+    assert.equal(staged.editor, null);
     lease.dispose();
   });
 
-  it("rolls back a failed tile creation and permits a clean retry", () => {
+  it("rolls back a failed tile creation and permits a clean retry", (t) => {
     const bar = new StatusBarView();
     bars.push(bar);
     let staged;
-    const add = spyOn(bar, "addLeftTile").and.callFake((options) => {
+    const add = t.mock.method(bar, "addLeftTile", (options) => {
       staged = options.item;
       throw new Error("Tile creation failed");
     });
-    expect(() => main.consumeStatusBar(windowService(bar))).toThrowError("Tile creation failed");
-    expect(lumine.tooltips.findTooltips(staged.element)).toEqual([]);
-    expect(staged.editor).toBeNull();
-    add.and.callThrough();
+    assert.throws(
+      () => main.consumeStatusBar(windowService(bar)),
+      (error) => error instanceof Error && error.message === "Tile creation failed",
+    );
+    assert.deepEqual(lumine.tooltips.findTooltips(staged.element), []);
+    assert.equal(staged.editor, null);
+    add.mock.restore();
     const lease = main.consumeStatusBar(windowService(bar));
-    expect(bar.getLeftTiles().length).toBe(1);
+    assert.equal(bar.getLeftTiles().length, 1);
     lease.dispose();
-    expect(bar.getLeftTiles().length).toBe(0);
+    assert.ok(bar.getLeftTiles().length === 0);
   });
 });

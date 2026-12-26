@@ -1,14 +1,16 @@
-beforeEach(() => {
+const { beforeEach, describe, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+beforeEach((t) => {
   for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"])
-    spyOn(lumine.shell, method).and.resolveTo();
-  spyOn(lumine.application, "openWindow").and.resolveTo();
+    t.mock.method(lumine.shell, method, async () => {});
+  t.mock.method(lumine.application, "openWindow", async () => {});
 });
 
 describe("Task commands in split editors", () => {
   let target, other;
 
   beforeEach(async () => {
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("language-tasklist");
     await lumine.packages.activatePackage("tasklist-tools");
     target = await lumine.workspace.open();
@@ -18,7 +20,7 @@ describe("Task commands in split editors", () => {
     other = await lumine.workspace.open(undefined, { split: "right" });
     other.setGrammar(lumine.grammars.grammarForScopeName("text.tasklist"));
     other.setText("☐ other");
-    expect(lumine.workspace.getActiveTextEditor()).toBe(other);
+    assert.equal(lumine.workspace.getActiveTextEditor(), other);
   });
 
   afterEach(async () => {
@@ -30,50 +32,52 @@ describe("Task commands in split editors", () => {
 
   it("changes the task in the editor that dispatched the command", async () => {
     await lumine.commands.dispatch(target.getElement(), "tasklist-tools:set-as-done");
-    expect(target.getText()).toBe("✔ first\n☐ second");
-    expect(other.getText()).toBe("☐ other");
+    assert.equal(target.getText(), "✔ first\n☐ second");
+    assert.equal(other.getText(), "☐ other");
   });
 
   it("navigates the initiating tasklist while another grammar is active", async () => {
     other.setGrammar(lumine.grammars.nullGrammar);
     await lumine.commands.dispatch(target.getElement(), "tasklist-tools:go-to-next-todo");
-    expect(target.getCursorBufferPosition().row).toBe(1);
-    expect(other.getCursorBufferPosition().row).toBe(0);
+    assert.equal(target.getCursorBufferPosition().row, 1);
+    assert.ok(other.getCursorBufferPosition().row === 0);
   });
 
-  it("declines a plain editor instead of modifying the active tasklist", async () => {
+  it("declines a plain editor instead of modifying the active tasklist", async (t) => {
     target.setGrammar(lumine.grammars.nullGrammar);
     target.getElement().getComponent().updateSync();
-    const warning = spyOn(lumine.notifications, "addWarning");
+    const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
     await lumine.commands.dispatch(target.getElement(), "tasklist-tools:set-as-done");
-    expect(target.getText()).toBe("☐ first\n☐ second");
-    expect(other.getText()).toBe("☐ other");
-    expect(lumine.commands.canDispatch(target.getElement(), "tasklist-tools:set-as-done")).toBe(
+    assert.equal(target.getText(), "☐ first\n☐ second");
+    assert.equal(other.getText(), "☐ other");
+    assert.equal(
+      lumine.commands.canDispatch(target.getElement(), "tasklist-tools:set-as-done"),
       false,
     );
-    expect(warning).not.toHaveBeenCalled();
+    assert.equal(warning.mock.callCount(), 0);
   });
 
   it("does not redirect workspace dispatch into the active tasklist", async () => {
     await lumine.commands.dispatch(lumine.workspace.getElement(), "tasklist-tools:set-as-done");
-    expect(target.getText()).toBe("☐ first\n☐ second");
-    expect(
+    assert.equal(target.getText(), "☐ first\n☐ second");
+    assert.equal(
       lumine.commands.canDispatch(lumine.workspace.getElement(), "tasklist-tools:set-as-done"),
-    ).toBe(false);
-    expect(other.getText()).toBe("☐ other");
+      false,
+    );
+    assert.equal(other.getText(), "☐ other");
   });
   it("keeps navigation available on readonly tasklists without claiming editing shortcuts", () => {
     const element = target.getElement();
-    expect(
+    assert.ok(
       lumine.keymaps.findKeyBindings({ target: element, command: "tasklist-tools:toggle-tick" })
-        .length,
-    ).toBeGreaterThan(0);
+        .length > 0,
+    );
     element.setAttribute("readonly", "");
-    expect(lumine.commands.canDispatch(element, "tasklist-tools:go-to-next-tick")).toBe(true);
-    expect(lumine.commands.canDispatch(element, "tasklist-tools:toggle-tick")).toBe(false);
-    expect(
+    assert.equal(lumine.commands.canDispatch(element, "tasklist-tools:go-to-next-tick"), true);
+    assert.equal(lumine.commands.canDispatch(element, "tasklist-tools:toggle-tick"), false);
+    assert.ok(
       lumine.keymaps.findKeyBindings({ target: element, command: "tasklist-tools:toggle-tick" })
-        .length,
-    ).toBe(0);
+        .length === 0,
+    );
   });
 });
