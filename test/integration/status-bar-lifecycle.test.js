@@ -56,7 +56,7 @@ describe("tasklist-tools status-bar service ownership", () => {
     const currentUpdates = t.mock.method(current.status, "update");
     assert.equal(lumine.tooltips.findTooltips(older.status.element).length, 1);
     older.provider.dispose();
-    assert.ok(older.bar.getLeftTiles().length === 0);
+    assert.equal(older.bar.getLeftTiles().length, 0);
     assert.deepEqual(lumine.tooltips.findTooltips(older.status.element), []);
     assert.equal(current.bar.getLeftTiles().length, 1);
     editor.setText("✔ one\n✔ two");
@@ -78,7 +78,7 @@ describe("tasklist-tools status-bar service ownership", () => {
     assert.equal(first.bar.getLeftTiles().length, 1);
     assert.equal(lumine.tooltips.findTooltips(first.status.element).length, 1);
     second.provider.dispose();
-    assert.ok(first.bar.getLeftTiles().length === 0);
+    assert.equal(first.bar.getLeftTiles().length, 0);
     assert.deepEqual(lumine.tooltips.findTooltips(first.status.element), []);
   });
 
@@ -87,7 +87,7 @@ describe("tasklist-tools status-bar service ownership", () => {
     const second = provide();
     lumine.config.set("tasklist-tools.statusBar", false);
     for (const entry of [first, second]) {
-      assert.ok(entry.bar.getLeftTiles().length === 0);
+      assert.equal(entry.bar.getLeftTiles().length, 0);
       assert.deepEqual(lumine.tooltips.findTooltips(entry.status.element), []);
     }
     lumine.config.set("tasklist-tools.statusBar", true);
@@ -116,7 +116,7 @@ describe("tasklist-tools status-bar service ownership", () => {
     const second = provide();
     await lumine.packages.deactivatePackage("tasklist-tools");
     for (const entry of [first, second]) {
-      assert.ok(entry.bar.getLeftTiles().length === 0);
+      assert.equal(entry.bar.getLeftTiles().length, 0);
       assert.deepEqual(lumine.tooltips.findTooltips(entry.status.element), []);
       assert.equal(entry.status.editor, null);
     }
@@ -131,7 +131,7 @@ describe("tasklist-tools status-bar service ownership", () => {
     assert.equal(old.bar.getLeftTiles().length, 1);
     assert.equal(statusFor(old.bar), current.status);
     current.provider.dispose();
-    assert.ok(old.bar.getLeftTiles().length === 0);
+    assert.equal(old.bar.getLeftTiles().length, 0);
     assert.deepEqual(lumine.tooltips.findTooltips(current.status.element), []);
   });
 
@@ -159,7 +159,7 @@ describe("tasklist-tools status-bar service ownership", () => {
       return tile;
     });
     const lease = main.consumeStatusBar(windowService(bar));
-    assert.ok(bar.getLeftTiles().length === 0);
+    assert.equal(bar.getLeftTiles().length, 0);
     assert.deepEqual(lumine.tooltips.findTooltips(staged.element), []);
     assert.equal(staged.editor, null);
     lease.dispose();
@@ -183,6 +183,6 @@ describe("tasklist-tools status-bar service ownership", () => {
     const lease = main.consumeStatusBar(windowService(bar));
     assert.equal(bar.getLeftTiles().length, 1);
     lease.dispose();
-    assert.ok(bar.getLeftTiles().length === 0);
+    assert.equal(bar.getLeftTiles().length, 0);
   });
 });

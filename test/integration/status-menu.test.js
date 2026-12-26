@@ -42,13 +42,10 @@ describe("Tasklist status action menu", () => {
     assert.equal(dispatch.mock.callCount(), 0);
     tile.dispatchEvent(new MouseEvent("mouseup", { button: 0 }));
     tile.dispatchEvent(new MouseEvent("mouseup", { button: 1 }));
-    assert.deepEqual(
-      dispatch.mock.calls.map((call) => call.arguments),
-      [
-        [editor.getElement(), "tasklist-tools:go-to-next-tick"],
-        [editor.getElement(), "tasklist-tools:toggle-tick"],
-      ],
-    );
+    assert.deepEqual(globalThis.callArgs(dispatch), [
+      [editor.getElement(), "tasklist-tools:go-to-next-tick"],
+      [editor.getElement(), "tasklist-tools:toggle-tick"],
+    ]);
   });
   it("acts on the tasklist of the window owning the menu", async () => {
     const extra = await lumine.workspace.openEditorWindow({ show: false });

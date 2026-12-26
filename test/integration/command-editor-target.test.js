@@ -40,7 +40,7 @@ describe("Task commands in split editors", () => {
     other.setGrammar(lumine.grammars.nullGrammar);
     await lumine.commands.dispatch(target.getElement(), "tasklist-tools:go-to-next-todo");
     assert.equal(target.getCursorBufferPosition().row, 1);
-    assert.ok(other.getCursorBufferPosition().row === 0);
+    assert.equal(other.getCursorBufferPosition().row, 0);
   });
 
   it("declines a plain editor instead of modifying the active tasklist", async (t) => {
@@ -75,9 +75,10 @@ describe("Task commands in split editors", () => {
     element.setAttribute("readonly", "");
     assert.equal(lumine.commands.canDispatch(element, "tasklist-tools:go-to-next-tick"), true);
     assert.equal(lumine.commands.canDispatch(element, "tasklist-tools:toggle-tick"), false);
-    assert.ok(
+    assert.equal(
       lumine.keymaps.findKeyBindings({ target: element, command: "tasklist-tools:toggle-tick" })
-        .length === 0,
+        .length,
+      0,
     );
   });
 });

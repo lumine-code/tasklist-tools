@@ -34,15 +34,13 @@ describe("tasklist status window context", () => {
     assert.equal(remote.querySelector("#todo-counter").count, 1);
     const dispatch = t.mock.method(lumine.commands, "dispatch", () => {});
     local.onmouseup({ which: 1 });
-    assert.deepEqual(
-      dispatch.mock.calls.map((call) => call.arguments),
-      [[editor.getElement(), "tasklist-tools:go-to-next-tick"]],
-    );
+    assert.deepEqual(globalThis.callArgs(dispatch), [
+      [editor.getElement(), "tasklist-tools:go-to-next-tick"],
+    ]);
     dispatch.mock.resetCalls();
     remote.onmouseup({ which: 2 });
-    assert.deepEqual(
-      dispatch.mock.calls.map((call) => call.arguments),
-      [[other.getElement(), "tasklist-tools:toggle-tick"]],
-    );
+    assert.deepEqual(globalThis.callArgs(dispatch), [
+      [other.getElement(), "tasklist-tools:toggle-tick"],
+    ]);
   });
 });

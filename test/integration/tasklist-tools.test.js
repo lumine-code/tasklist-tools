@@ -61,7 +61,7 @@ describe("tasklist-tools", () => {
       lumine.commands.dispatch(other.getElement(), "tasklist-tools:set-as-done");
 
       assert.equal(other.getText(), "plain text\n");
-      assert.ok(warnings.length === 0);
+      assert.equal(warnings.length, 0);
       assert.equal(
         lumine.commands.canDispatch(other.getElement(), "tasklist-tools:set-as-done"),
         false,
@@ -278,7 +278,7 @@ describe("tasklist-tools", () => {
       editor.setText("☐ one\ntext\n✔ two\n");
       editor.setCursorBufferPosition([2, 0]);
       lumine.commands.dispatch(editorElement, "tasklist-tools:go-to-next-tick");
-      assert.ok(editor.getCursorBufferPosition().row === 0);
+      assert.equal(editor.getCursorBufferPosition().row, 0);
     });
 
     it("filters by tick type", () => {

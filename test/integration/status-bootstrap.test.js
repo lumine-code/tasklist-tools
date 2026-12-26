@@ -57,7 +57,7 @@ describe("tasklist status bootstrap", () => {
     lumine.config.set("tasklist-tools.statusBar", false);
     editor.setGrammar(lumine.grammars.nullGrammar);
     lumine.config.set("tasklist-tools.statusBar", true);
-    assert.ok(tiles().length === 0);
+    assert.equal(tiles().length, 0);
     editor.setGrammar(lumine.grammars.grammarForScopeName("text.tasklist"));
     assert.equal(tiles().length, 1);
   });
@@ -72,6 +72,6 @@ describe("tasklist status bootstrap", () => {
     leases[1].dispose();
     lumine.config.set("tasklist-tools.statusBar", true);
     editor.setGrammar(lumine.grammars.grammarForScopeName("text.tasklist"));
-    assert.ok(tiles().length === 0);
+    assert.equal(tiles().length, 0);
   });
 });
