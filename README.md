@@ -9,6 +9,7 @@ Requires a grammar package such as [language-tasklist](https://github.com/lumine
 - **Task toggling**: cycle through task states on the current line or selected lines.
 - **Quick state commands**: set tasks directly to high, todo, done, fail, or info.
 - **Header navigation**: jump between headers or move items to headers.
+- **Equation previews**: view inline TeX in a tooltip or the documentation panel.
 - **Status bar counter**: shows nonzero task counts by type with click-to-navigate, a neutral checklist when no marked lines remain, and follows changes to the active editor's grammar.
 - **Markdown translation**: convert markdown checkboxes to tasklist format.
 - **Navigation panel**: outline support via [navigation-panel](https://github.com/lumine-code/navigation-panel).
@@ -49,9 +50,13 @@ Commands available in `lumine-text-editor[data-grammar~="tasklist"]:not([mini])`
 
 ## Usage
 
+Write an equation such as `$x^2 + y^2$` in an open task. Point at the formula with Hover or open Documentation View with the cursor inside it. Lumine renders the equation locally with MathJax. Previews follow the Tasklist grammar and leave raw text, finished tasks and empty `$$` markers alone. Each preview accepts up to 4,096 UTF-16 units of TeX and 512 Ki UTF-16 units of generated SVG.
+
 Large-document commands prepare changes from immutable source chunks, keep the editor responsive and publish one undo step. Changing text or selection, switching grammar or deactivating the package cancels unfinished preparation. Task counters update from the affected rows after a single edit and use a cancellable chunked recount for other changes; counting never creates a document string or an array of every task.
 
 ## Customization
+
+Turn off **Preview Equations** to keep tasklist formulas as source text without requesting equation previews.
 
 The status-bar counter can be restyled from your `styles.css`, e.g.:
 
@@ -70,6 +75,7 @@ Left-click the status counter to go to the next task and middle-click to toggle 
 
 ## Services
 
+- `context-help.provider`: provided to Documentation View for inline equation previews in tasklists.
 - `status-bar`: consumed to show the task summary counter in the status bar.
 
 ## Contributing

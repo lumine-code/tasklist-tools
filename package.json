@@ -19,6 +19,7 @@
     "lumine": "^1.0.0"
   },
   "specPackages": [
+    "documentation-view",
     "language-tasklist"
   ],
   "main": "./lib/main",
@@ -35,6 +36,11 @@
     "format:check": "prettier --check ."
   },
   "providedServices": {
+    "context-help.provider": {
+      "versions": {
+        "1.0.0": "provideContextHelp"
+      }
+    },
     "background-tips.provider": {
       "versions": {
         "1.0.0": "provideBackgroundTips"
@@ -49,6 +55,12 @@
     }
   },
   "configSchema": {
+    "previewEquations": {
+      "title": "Preview Equations",
+      "description": "Show inline TeX equations in Hover and Documentation View using local MathJax.",
+      "type": "boolean",
+      "default": true
+    },
     "statusBar": {
       "title": "Status bar icons",
       "description": "Show task summary in the status bar.",
