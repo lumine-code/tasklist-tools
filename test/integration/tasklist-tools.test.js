@@ -69,47 +69,21 @@ describe("tasklist-tools", () => {
     });
   });
 
-  describe("middle-click toggling", () => {
-    function targetLineFor(targetEditor) {
-      const targetElement = lumine.views.getView(targetEditor);
-      targetElement.getComponent().updateSync();
-      return targetElement.querySelector(".line[data-screen-row]");
+  it("leaves middle presses on task lines to the editor and other packages", (t) => {
+    lumine.config.set("editor.selectionClipboard", false);
+    editor.setText("☐ task");
+    editorElement.getComponent().updateSync();
+    const line = editorElement.querySelector(".line[data-screen-row]");
+    const observed = t.mock.fn();
+    editorElement.addEventListener("mousedown", observed);
+    for (const enabled of [true, false]) {
+      lumine.config.set("editor.middleClickScroll", enabled);
+      line.dispatchEvent(
+        new MouseEvent("mousedown", { button: 1, bubbles: true, cancelable: true }),
+      );
+      assert.equal(editor.getText(), "☐ task");
     }
-
-    function middleClick(testContext, target) {
-      mainModule.eventHandler({
-        which: 2,
-        target,
-        stopPropagation: testContext.mock.fn(),
-      });
-    }
-
-    it("acts only on a non-mini tasklist editor", async (testContext) => {
-      editor.setText("☐ task");
-      const mutate = testContext.mock.method(mainModule, "tickMutate", () => {});
-
-      middleClick(testContext, targetLineFor(editor));
-      assert.equal(mutate.mock.callCount(), 1);
-
-      const plainEditor = await lumine.workspace.open("notes.txt");
-      plainEditor.setText("plain text");
-      mutate.mock.resetCalls();
-      middleClick(testContext, targetLineFor(plainEditor));
-      assert.equal(mutate.mock.callCount(), 0);
-
-      const miniEditor = lumine.workspace.buildTextEditor({ mini: true });
-      miniEditor.setGrammar(editor.getGrammar());
-      const miniElement = lumine.views.getView(miniEditor);
-      const fakeLine = document.createElement("div");
-      fakeLine.className = "line";
-      fakeLine.dataset.screenRow = "0";
-      miniElement.appendChild(fakeLine);
-      mutate.mock.resetCalls();
-      middleClick(testContext, fakeLine);
-      assert.equal(mutate.mock.callCount(), 0);
-      miniEditor.destroy();
-      plainEditor.destroy();
-    });
+    assert.equal(observed.mock.callCount(), 2);
   });
 
   describe("tasklist-tools:toggle-tick", () => {

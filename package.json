@@ -49,12 +49,6 @@
     }
   },
   "configSchema": {
-    "mouseToggle": {
-      "title": "Mouse toggler",
-      "description": "Middle-click to toggle the state of the task.",
-      "type": "boolean",
-      "default": true
-    },
     "statusBar": {
       "title": "Status bar icons",
       "description": "Show task summary in the status bar.",

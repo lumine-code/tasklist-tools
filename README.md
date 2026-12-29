@@ -6,7 +6,7 @@ Requires a grammar package such as [language-tasklist](https://github.com/lumine
 
 ## Features
 
-- **Task toggling**: cycle through task states with keyboard or middle-click.
+- **Task toggling**: cycle through task states on the current line or selected lines.
 - **Quick state commands**: set tasks directly to high, todo, done, fail, or info.
 - **Header navigation**: jump between headers or move items to headers.
 - **Status bar counter**: shows nonzero task counts by type with click-to-navigate, a neutral checklist when no marked lines remain, and follows changes to the active editor's grammar.
